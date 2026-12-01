@@ -79,8 +79,20 @@ cmake --build build --target install
 ### Python Bindings
 The interval and triplex classes are also available from Python, as
 `sigma.IFloat`, `sigma.IDouble`, `sigma.TPFloat`, and `sigma.TPDouble`, along
-with the mathematical functions that act on them. Building the bindings
-requires Python and fetches [pybind11](https://github.com/pybind/pybind11).
+with the mathematical functions that act on them. They are published on PyPI
+as `qcuncertainty-sigma`:
+
+```Bash
+pip install qcuncertainty-sigma
+```
+
+Besides the `sigma` module, the wheel installs the C++ headers and a CMake
+package config (`find_package(sigma)`, target `nwx::sigma`), which is how the
+NWChemEx ecosystem's wheels build against Sigma. To build the wheel from a
+clone, run `pip install .`; this requires Boost.
+
+Building the bindings with CMake directly requires Python and fetches
+[pybind11](https://github.com/pybind/pybind11).
 
 ```Bash
 cmake -Bbuild -H. -DBUILD_PYBIND11_BINDINGS=ON

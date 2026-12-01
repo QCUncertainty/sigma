@@ -1,0 +1,48 @@
+# Package config for the Sigma headers installed by the qcuncertainty-sigma
+# wheel. Defines the header-only target nwx::sigma, which is the name NWXCMake
+# (and hence TensorWrapper) looks for when it resolves Sigma from a wheel.
+#
+# The wheel installs its files under a single prefix (the venv's
+# site-packages), with this file at <prefix>/lib/cmake/sigma/.
+
+include(CMakeFindDependencyMacro)
+
+if(NOT TARGET Boost::boost)
+    find_dependency(Boost)
+endif()
+
+set(_sigma_enable_eigen @ENABLE_EIGEN_SUPPORT@)
+if(_sigma_enable_eigen AND NOT TARGET Eigen3::Eigen)
+    find_dependency(Eigen3)
+endif()
+
+if(NOT TARGET nwx::sigma)
+    get_filename_component(
+        _sigma_prefix "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE
+    )
+    add_library(nwx::sigma INTERFACE IMPORTED)
+    set_target_properties(
+        nwx::sigma
+        PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${_sigma_prefix}/include"
+            INTERFACE_LINK_LIBRARIES "Boost::boost"
+            # See CMakeLists.txt: without this flag the interval bounds
+            # computed by the headers are not enclosures.
+            INTERFACE_COMPILE_OPTIONS
+            "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:strict,-frounding-math>"
+    )
+    if(_sigma_enable_eigen)
+        set_property(
+            TARGET nwx::sigma APPEND PROPERTY
+            INTERFACE_LINK_LIBRARIES Eigen3::Eigen
+        )
+        set_property(
+            TARGET nwx::sigma APPEND PROPERTY
+            INTERFACE_COMPILE_DEFINITIONS ENABLE_EIGEN_SUPPORT
+        )
+    endif()
+    unset(_sigma_prefix)
+endif()
+unset(_sigma_enable_eigen)
+
+set(sigma_FOUND TRUE)

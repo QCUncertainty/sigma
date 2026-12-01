@@ -154,5 +154,46 @@ if("${BUILD_TESTING}")
     endif()
 endif()
 
+# Python wheel (qcuncertainty-sigma). scikit-build-core sets SKBUILD and only
+# installs the component listed in pyproject.toml, so these rules are the
+# wheel's entire contents: the Python module, the headers, and a package config
+# defining nwx::sigma, which is how NWXCMake (and hence TensorWrapper's wheel)
+# finds Sigma. The top-level check keeps these files out of the wheel of a
+# project that pulls Sigma in with FetchContent.
+if(SKBUILD AND "${CMAKE_PROJECT_NAME}" STREQUAL "${PROJECT_NAME}")
+    if(NOT "${BUILD_PYBIND11_BINDINGS}")
+        message(FATAL_ERROR "The wheel requires BUILD_PYBIND11_BINDINGS=ON.")
+    endif()
+    set(_sigma_component ${PROJECT_NAME}_wheel)
+
+    install(TARGETS ${PROJECT_NAME}_python
+            LIBRARY DESTINATION "${SKBUILD_PLATLIB_DIR}"
+                    COMPONENT ${_sigma_component}
+    )
+    install(
+        DIRECTORY "${${PROJECT_NAME}_INCLUDE_DIR}/"
+        DESTINATION include
+        COMPONENT ${_sigma_component}
+    )
+
+    include(CMakePackageConfigHelpers)
+    set(_sigma_config_dir "${CMAKE_CURRENT_BINARY_DIR}/wheel_config")
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/${PROJECT_NAME}Config.cmake.in"
+        "${_sigma_config_dir}/${PROJECT_NAME}Config.cmake" @ONLY
+    )
+    write_basic_package_version_file(
+        "${_sigma_config_dir}/${PROJECT_NAME}ConfigVersion.cmake"
+        VERSION "${VERSION}"
+        COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT
+    )
+    install(
+        FILES "${_sigma_config_dir}/${PROJECT_NAME}Config.cmake"
+              "${_sigma_config_dir}/${PROJECT_NAME}ConfigVersion.cmake"
+        DESTINATION lib/cmake/${PROJECT_NAME}
+        COMPONENT ${_sigma_component}
+    )
+endif()
+
 # Add package
 cmaize_add_package(${PROJECT_NAME} NAMESPACE ${PROJECT_NAME}::)

@@ -1,0 +1,55 @@
+name: Release Workflow
+
+# Publishes the qcuncertainty-sigma wheels and sdist to PyPI. The version comes
+# from version.txt, so bump it before publishing a GitHub release; PyPI
+# rejects a version it already has.
+on:
+  release:
+    types: [published]
+
+jobs:
+  # The OS/cibuildwheel combinations the NWChemEx ecosystem publishes for.
+  # TensorWrapper's wheels build against these, so they must match.
+  platform_matrix:
+    uses: NWChemEx/.github/.github/workflows/platform_matrix.yaml@master
+
+  build_pypi_dist:
+    needs: platform_matrix
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.platform_matrix.outputs.release_matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Build PyPI Distribution
+        uses: NWChemEx/.github/.github/actions/build_pypi_dist@master
+        with:
+          cibw_build: ${{ matrix.cibw_build }}
+          build_sdist: ${{ matrix.os == 'ubuntu-latest' && 'true' || 'false' }}
+          needs_boost: "true"
+
+      - name: Upload Distribution Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.os }}
+          path: dist/
+
+  # PyPI trusted publishing does not support reusable workflows, so this job
+  # must be defined here. pypa/gh-action-pypi-publish only runs on Linux.
+  deploy_to_pypi:
+    needs: build_pypi_dist
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Download All Distributions
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
